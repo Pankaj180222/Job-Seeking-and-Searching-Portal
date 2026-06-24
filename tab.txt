@@ -1,0 +1,188 @@
+CREATE TABLE users (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(100),
+ email VARCHAR(100) UNIQUE,
+ password VARCHAR(255),
+ role ENUM('admin','employer','candidate') DEFAULT 'candidate',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE users 
+ADD profile_image VARCHAR(255) DEFAULT NULL,
+ADD created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+
+ALTER TABLE users ADD role ENUM('user','admin') DEFAULT 'user';
+
+
+CREATE TABLE jobs (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ employer_id INT,
+ title VARCHAR(150),
+ company VARCHAR(150),
+ location VARCHAR(100),
+ salary VARCHAR(50),
+ job_type VARCHAR(50),
+ description TEXT,
+ recruiter_email VARCHAR(100),
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (employer_id) REFERENCES users(id)
+);
+
+
+CREATE TABLE jobs (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ employer_id INT,
+ title VARCHAR(150),
+ company VARCHAR(150),
+ location VARCHAR(100),
+ salary VARCHAR(50),
+ job_type VARCHAR(50),
+ description TEXT,
+ recruiter_email VARCHAR(100),
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (employer_id) REFERENCES users(id)
+);
+
+CREATE TABLE applications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    job_id INT NOT NULL,
+    user_id INT NOT NULL,
+    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+ALTER TABLE applications
+ADD status ENUM('Pending','Reviewed','Shortlisted','Rejected') DEFAULT 'Pending',
+ADD created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+
+ALTER TABLE applications
+ADD resume_id INT NULL AFTER user_id,
+ADD CONSTRAINT fk_app_resume FOREIGN KEY (resume_id) REFERENCES resumes(id) ON DELETE SET NULL;
+
+
+CREATE TABLE resumes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  file_path VARCHAR(255) NOT NULL,
+  original_name VARCHAR(255) NOT NULL,
+  uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+ALTER TABLE resumes 
+ADD is_primary TINYINT(1) DEFAULT 0,
+ADD file_size INT DEFAULT 0,
+ADD mime_type VARCHAR(100) DEFAULT NULL;
+
+CREATE TABLE saved_jobs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  job_id INT NOT NULL,
+  saved_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_user_job (user_id, job_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
+);
+
+INSERT INTO users (name, email, password, role)
+VALUES (
+  'Alex Rivera',
+  'admin@kpr.com',
+  '$2y$10$I6p6/vvdskY4P/ngoSTxiOzN1gwixakJKRbvAGIU7BM6qY8AzrcUS',
+  'admin'
+);
+
+pass= Admin@123
+
+ALTER TABLE users 
+ADD COLUMN IF NOT EXISTS status ENUM('active','blocked') DEFAULT 'active';
+
+ALTER TABLE jobs 
+ADD COLUMN status ENUM('active','closed') DEFAULT 'active';
+
+-- Add deadline for closing recruitment
+ALTER TABLE jobs 
+ADD COLUMN IF NOT EXISTS deadline DATE NULL AFTER recruiter_email;
+
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  admin_id INT NOT NULL,
+  admin_name VARCHAR(100) NOT NULL,
+  action_tag VARCHAR(30) NOT NULL DEFAULT 'INFO',   -- INFO / UPDATE / SECURITY / CRITICAL / SETTINGS
+  action_text VARCHAR(255) NOT NULL,
+  ip_address VARCHAR(45) DEFAULT NULL,
+  severity VARCHAR(20) NOT NULL DEFAULT 'INFO',     -- INFO / WARNING / PENDING / SUCCESS / SECURITY / CRITICAL
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  details TEXT NULL,
+  INDEX (admin_id),
+  INDEX (created_at),
+  INDEX (severity)
+);
+
+INSERT INTO audit_logs (admin_id, admin_name, action_tag, action_text, ip_address, severity, details)
+VALUES
+(1,'Sarah Jenkins','CRITICAL','Blocked User ID #45 (Violated TOS)','192.168.1.104','CRITICAL','User blocked due to policy violation.'),
+(1,'Mark Thompson','UPDATE','Deleted Job Post #2091 (Spam)','45.23.190.11','SUCCESS','Removed listing flagged by users.'),
+(1,'Elena Rodriguez','SECURITY','Updated User Role for UID #992','172.20.10.4','SECURITY','Changed role from user to admin.'),
+(1,'Sarah Jenkins','SETTINGS','Modified Global Search Algorithm Config','192.168.1.104','INFO','Updated ranking weights and cache TTL.'),
+(1,'David Wu','INFO','Bulk Exported User Database to CSV','203.0.113.88','SUCCESS','Exported 128 users to csv.');
+
+
+CREATE TABLE IF NOT EXISTS admin_settings (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  site_name VARCHAR(120) NOT NULL DEFAULT 'KPR GROUP',
+  support_email VARCHAR(120) NOT NULL DEFAULT 'support@kprgroup.com',
+  maintenance_mode TINYINT(1) NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+INSERT INTO admin_settings (site_name, support_email, maintenance_mode)
+SELECT 'KPR GROUP', 'support@kprgroup.com', 0
+WHERE NOT EXISTS (SELECT 1 FROM admin_settings);
+
+ALTER TABLE users ADD COLUMN avatar VARCHAR(255) NULL;
+
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(191) UNIQUE NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO users (name, email, password, role, created_at)
+VALUES (
+  'Demo Employer',
+  'employer@kprgroup.com',
+  '$2y$10$w1S1a7pFZ6q2B9l0Z2jvOeXJgZ5lNfY7F/4W7u9j3uXk9x3y7nqkK',
+  'employer',
+  NOW()
+);
+
+ALTER TABLE users 
+MODIFY COLUMN role ENUM('user', 'admin', 'employer', 'candidate') DEFAULT 'candidate';
+
+// In PHP
+   echo password_hash('YourNewPassword123', PASSWORD_BCRYPT);
+
+   UPDATE users 
+   SET password = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'
+   WHERE email = 'employer@kprgroup.com';
+
+ALTER TABLE resumes 
+ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+
+
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  rating TINYINT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_feedback_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+
+ALTER TABLE jobs ADD COLUMN company_about TEXT NULL AFTER description;
+
